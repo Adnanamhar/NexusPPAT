@@ -36,6 +36,7 @@ import {
   HelpCircle,
   CheckCircle2,
   BookOpen,
+  Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -152,37 +153,37 @@ export default function ServiceCatalogPage() {
             </p>
           </div>
 
-          {/* Admin / Notaris Action Controls */}
-          {role !== "klien" ? (
-            <div className="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-auto">
-              <div className="flex items-center bg-slate-200/80 dark:bg-[#0c152a] p-1 rounded-2xl border border-slate-300 dark:border-slate-700">
-                <button
-                  onClick={() => setViewMode("catalog")}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    viewMode === "catalog"
-                      ? "bg-white dark:bg-blue-600 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-                >
-                  Katalog Layanan
-                </button>
-                <button
-                  onClick={() => setViewMode("requests")}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    viewMode === "requests"
-                      ? "bg-white dark:bg-blue-600 text-slate-900 dark:text-white shadow-xs"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-                >
-                  <Inbox className="w-3.5 h-3.5" />
-                  <span>Pengajuan Masuk</span>
-                  {serviceRequests.length > 0 && (
-                    <span className="ml-1 bg-red-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">
-                      {serviceRequests.length}
-                    </span>
-                  )}
-                </button>
-              </div>
+          {/* Action Controls for All Roles */}
+          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-auto">
+            <div className="flex items-center bg-slate-200/80 dark:bg-[#0c152a] p-1 rounded-2xl border border-slate-300 dark:border-slate-700">
+              <button
+                onClick={() => setViewMode("catalog")}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  viewMode === "catalog"
+                    ? "bg-white dark:bg-blue-600 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
+              >
+                Katalog Layanan
+              </button>
+              <button
+                onClick={() => setViewMode("requests")}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  viewMode === "requests"
+                    ? "bg-white dark:bg-blue-600 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
+              >
+                <Inbox className="w-3.5 h-3.5" />
+                <span>{role === "klien" ? "Pengajuan Saya" : "Pengajuan Masuk"}</span>
+                {serviceRequests.length > 0 && (
+                  <span className={`ml-1 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold ${role === "klien" ? "bg-blue-600" : "bg-red-500"}`}>
+                    {serviceRequests.length}
+                  </span>
+                )}
+              </button>
+            </div>
+            {role !== "klien" && (
               <Button
                 variant="glow"
                 size="sm"
@@ -192,21 +193,25 @@ export default function ServiceCatalogPage() {
                 <Plus className="w-4 h-4 mr-1.5" />
                 <span>+ Tambah Layanan Baru</span>
               </Button>
-            </div>
-          ) : null}
+            )}
+          </div>
         </div>
 
-        {/* ADMIN REQUESTS INBOX VIEW */}
-        {viewMode === "requests" && role !== "klien" ? (
+        {/* REQUESTS INBOX VIEW (FOR ADMIN, NOTARIS & KLIEN) */}
+        {viewMode === "requests" ? (
           <div className="space-y-4">
             <Card className="p-6 shadow-xl">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-[#182746] mb-4">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    Daftar Pengajuan Masuk dari Klien
+                    {role === "klien"
+                      ? "Daftar Pengajuan Layanan Saya"
+                      : "Daftar Pengajuan Masuk dari Klien"}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Klik pengajuan untuk membuka Admin Document Studio (Preview, Editor Data Kurang, & Export PDF/Word).
+                    {role === "klien"
+                      ? "Pantau status berkas, penelaahan syarat, dan draf naskah akta yang telah Anda ajukan."
+                      : "Klik pengajuan untuk membuka Admin Document Studio (Preview, Editor Data Kurang, & Export PDF/Word)."}
                   </p>
                 </div>
                 <Badge variant="default">{serviceRequests.length} Pengajuan</Badge>
@@ -217,57 +222,74 @@ export default function ServiceCatalogPage() {
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-[#182746] bg-slate-50/70 dark:bg-[#080f1e] text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       <th className="py-3.5 px-6">NO REF & LAYANAN</th>
-                      <th className="py-3.5 px-6">PEMOHON / KLIEN</th>
-                      <th className="py-3.5 px-6">TANGGAL MASUK</th>
+                      <th className="py-3.5 px-6">{role === "klien" ? "PEMOHON" : "PEMOHON / KLIEN"}</th>
+                      <th className="py-3.5 px-6">TANGGAL PENGAJUAN</th>
                       <th className="py-3.5 px-6">STATUS</th>
-                      <th className="py-3.5 px-6 text-right">AKSI DOCUMENT STUDIO</th>
+                      <th className="py-3.5 px-6 text-right">AKSI</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-[#152442] text-xs font-medium">
-                    {serviceRequests.map((req) => (
-                      <tr
-                        key={req.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-[#0f1d38]/60 transition-colors"
-                      >
-                        <td className="py-4 px-6">
-                          <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 block">
-                            {req.refNumber}
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
-                            {req.serviceTitle}
-                          </span>
-                        </td>
-                        <td className="py-4 px-6">
-                          <span className="font-semibold text-slate-900 dark:text-slate-200 block">
-                            {req.clientName}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block">{req.clientPhone}</span>
-                        </td>
-                        <td className="py-4 px-6 text-slate-500 dark:text-slate-400">
-                          {new Date(req.createdAt).toLocaleDateString("id-ID", {
-                            dateStyle: "medium",
-                          })}
-                        </td>
-                        <td className="py-4 px-6">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-lg">
-                            {req.statusLabel}
-                          </span>
-                        </td>
-                        <td className="py-4 px-6 text-right">
-                          <Link href={`/admin/document-studio/${req.id}`}>
-                            <Button variant="glow" size="sm">
-                              <FileCode2 className="w-3.5 h-3.5 mr-1" />
-                              <span>Buka Studio & Export</span>
-                            </Button>
-                          </Link>
+                    {serviceRequests.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                          <p className="font-semibold text-sm">Belum ada pengajuan terdaftar.</p>
+                          <p className="text-xs mt-1 text-slate-400">Silakan pilih jenis layanan dari tab Katalog Layanan.</p>
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      serviceRequests.map((req) => (
+                        <tr
+                          key={req.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-[#0f1d38]/60 transition-colors"
+                        >
+                          <td className="py-4 px-6">
+                            <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 block">
+                              {req.refNumber}
+                            </span>
+                            <span className="font-bold text-slate-900 dark:text-slate-100 block mt-0.5">
+                              {req.serviceTitle}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="font-semibold text-slate-900 dark:text-slate-200 block">
+                              {req.clientName}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block">{req.clientPhone}</span>
+                          </td>
+                          <td className="py-4 px-6 text-slate-500 dark:text-slate-400">
+                            {new Date(req.createdAt).toLocaleDateString("id-ID", {
+                              dateStyle: "medium",
+                            })}
+                          </td>
+                          <td className="py-4 px-6">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-lg">
+                              {req.statusLabel}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6 text-right">
+                            {role !== "klien" ? (
+                              <Link href={`/admin/document-studio/${req.id}`}>
+                                <Button variant="glow" size="sm">
+                                  <FileCode2 className="w-3.5 h-3.5 mr-1" />
+                                  <span>Buka Studio & Export</span>
+                                </Button>
+                              </Link>
+                            ) : (
+                              <Link href="/files">
+                                <Button variant="outline" size="sm">
+                                  <Eye className="w-3.5 h-3.5 mr-1" />
+                                  <span>Lihat Status Berkas</span>
+                                </Button>
+                              </Link>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </Card>
-
           </div>
         ) : (
           /* CATALOG GRID VIEW */
@@ -275,8 +297,8 @@ export default function ServiceCatalogPage() {
             {/* REDESIGNED SLEEK FILTER BAR (FIX PHOTO 2) */}
             <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-[#0c152a]/90 backdrop-blur-md border border-slate-200/90 dark:border-[#1a2c4e] shadow-sm space-y-3 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
               {/* Sleek Integrated Search Bar */}
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+              <div className="relative flex-1 min-w-[240px] max-w-sm shrink-0">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -287,7 +309,7 @@ export default function ServiceCatalogPage() {
               </div>
 
               {/* Seamless Segmented Category Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+              <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 pb-1 md:pb-0 scrollbar-none">
                 {categories.map((cat) => (
                   <button
                     key={cat.id}

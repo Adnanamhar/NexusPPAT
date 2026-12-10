@@ -114,7 +114,7 @@ export async function fetchDocumentsFromDB(): Promise<LegalDocument[] | null> {
       updatedAt: doc.updated_at,
     }));
   } catch (err) {
-    console.error("fetchDocumentsFromDB error:", err);
+    console.warn("fetchDocumentsFromDB fallback:", err);
     return null;
   }
 }
@@ -200,7 +200,7 @@ export async function insertDocumentToDB(doc: LegalDocument): Promise<boolean> {
 
     return true;
   } catch (err) {
-    console.error("insertDocumentToDB exception:", err);
+    console.warn("insertDocumentToDB fallback:", err);
     return false;
   }
 }
@@ -388,7 +388,7 @@ export async function uploadFileToSupabase(file: File, folder: string = "uploads
 
     return publicData.publicUrl;
   } catch (err) {
-    console.error("uploadFileToSupabase exception:", err);
+    console.warn("uploadFileToSupabase fallback:", err);
     return null;
   }
 }
