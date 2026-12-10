@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "cy:open": "cypress open",
+    "cy:run": "cypress run --browser chrome"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
@@ -35,6 +37,7 @@
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.2",
     "@vitest/coverage-v8": "^5.1.1",
+    "cypress": "^16.5.1",
     "puppeteer-core": "^25.17.0",
     "typescript": "5.9.3",
     "vitest": "^5.1.1"
