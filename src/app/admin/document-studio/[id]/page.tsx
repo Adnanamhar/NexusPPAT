@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useClientData } from "@/contexts/client-data-context";
-import { generateOfficialLegalText } from "@/lib/service-templates";
+import { generateOfficialLegalText, getFieldMeta } from "@/lib/service-templates";
 import {
   ArrowLeft,
   Printer,
@@ -238,18 +238,21 @@ export default function AdminDocumentStudioPage() {
             {/* Dynamic Form Editor Inputs */}
             <div className="space-y-4 max-h-[600px] overflow-y-auto pr-1">
               {Object.keys(formData).map((key) => {
-                const labelText = key
-                  .replace(/([A-Z])/g, " $1")
-                  .toUpperCase()
-                  .trim();
+                const meta = getFieldMeta(key);
 
                 return (
                   <div key={key} className="space-y-1">
                     <Input
-                      label={labelText}
+                      label={meta.label.toUpperCase()}
+                      placeholder={meta.placeholder}
                       value={formData[key] || ""}
                       onChange={(e) => handleFieldChange(key, e.target.value)}
                     />
+                    {meta.helpText && (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 italic">
+                        * {meta.helpText}
+                      </p>
+                    )}
                   </div>
                 );
               })}

@@ -8,6 +8,7 @@ import { useAuth } from "./auth-context";
 interface ClientDataContextType {
   clientData: ClientProfileData | null;
   serviceRequests: ServiceRequestItem[];
+  allServiceRequests: ServiceRequestItem[];
   isLoading: boolean;
   saveClientData: (updates: Partial<ClientProfileData>) => void;
   createServiceRequest: (
@@ -112,16 +113,69 @@ const INITIAL_SERVICE_REQUESTS: ServiceRequestItem[] = [
   },
 ];
 
+export const GLOBAL_REQUESTS_KEY = "notarispro_global_service_requests";
+
 export function ClientDataProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const [clientData, setClientData] = useState<ClientProfileData | null>(null);
-  const [serviceRequests, setServiceRequests] = useState<ServiceRequestItem[]>([]);
+  const [allRequests, setAllRequests] = useState<ServiceRequestItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Helper to load and merge all service requests from storage
+  const loadRequests = useCallback(() => {
+    let requests: ServiceRequestItem[] = [];
+    const savedGlobal = localStorage.getItem(GLOBAL_REQUESTS_KEY);
+    if (savedGlobal) {
+      try {
+        const parsed = JSON.parse(savedGlobal);
+        if (Array.isArray(parsed)) requests = parsed;
+      } catch {}
+    }
+
+    // Merge any legacy user-scoped requests in localStorage (e.g. notarispro_service_requests_demo-client-user)
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("notarispro_service_requests_")) {
+          const itemStr = localStorage.getItem(key);
+          if (itemStr) {
+            const parsed = JSON.parse(itemStr);
+            if (Array.isArray(parsed)) {
+              for (const item of parsed) {
+                if (!requests.some((r) => r.id === item.id || r.refNumber === item.refNumber)) {
+                  requests.push(item);
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Legacy requests migration error:", e);
+    }
+
+    // Ensure default initial requests exist if still empty
+    if (requests.length === 0) {
+      requests = [...INITIAL_SERVICE_REQUESTS];
+    } else {
+      for (const initReq of INITIAL_SERVICE_REQUESTS) {
+        if (!requests.some((r) => r.id === initReq.id || r.refNumber === initReq.refNumber)) {
+          requests.push(initReq);
+        }
+      }
+    }
+
+    // Sort by createdAt descending
+    requests.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    localStorage.setItem(GLOBAL_REQUESTS_KEY, JSON.stringify(requests));
+    setAllRequests(requests);
+    return requests;
+  }, []);
 
   useEffect(() => {
     const currentUserId = user?.id || "demo-client-user";
     const profileKey = `notarispro_client_profile_${currentUserId}`;
-    const requestsKey = `notarispro_service_requests_${currentUserId}`;
 
     // Load saved client profile data from localStorage
     const savedProfile = localStorage.getItem(profileKey);
@@ -134,22 +188,10 @@ export function ClientDataProvider({ children }: { children: React.ReactNode }) 
       localStorage.setItem(profileKey, JSON.stringify(DEFAULT_CLIENT_DATA));
     }
 
-    // Load saved service requests
-    const savedRequests = localStorage.getItem(requestsKey);
-    if (savedRequests) {
-      try {
-        setServiceRequests(JSON.parse(savedRequests));
-      } catch {
-        setServiceRequests(INITIAL_SERVICE_REQUESTS);
-      }
-    } else {
-      setServiceRequests(INITIAL_SERVICE_REQUESTS);
-      localStorage.setItem(requestsKey, JSON.stringify(INITIAL_SERVICE_REQUESTS));
-    }
-
+    loadRequests();
     setClientData(initialData);
     setIsLoading(false);
-  }, [user?.id]);
+  }, [user?.id, loadRequests]);
 
   // Sync with real Supabase Auth user whenever it changes
   useEffect(() => {
@@ -194,7 +236,7 @@ export function ClientDataProvider({ children }: { children: React.ReactNode }) 
       category: ServiceCategory,
       formData: Record<string, any>
     ): Promise<ServiceRequestItem> => {
-      const count = serviceRequests.length + 1;
+      const count = allRequests.length + 1;
       const refNumber = `REQ-2026-${String(count).padStart(3, "0")}`;
       const newId = `req-${Date.now()}`;
 
@@ -237,47 +279,69 @@ export function ClientDataProvider({ children }: { children: React.ReactNode }) 
         updatedAt: new Date().toISOString(),
       };
 
-      const updatedRequests = [newRequest, ...serviceRequests];
-      setServiceRequests(updatedRequests);
+      const updatedRequests = [newRequest, ...allRequests];
+      setAllRequests(updatedRequests);
       
-      const requestsKey = `notarispro_service_requests_${user?.id || "demo-client-user"}`;
-      localStorage.setItem(requestsKey, JSON.stringify(updatedRequests));
+      // Save to shared office store
+      localStorage.setItem(GLOBAL_REQUESTS_KEY, JSON.stringify(updatedRequests));
+
+      // Also save to user specific key for backward compatibility
+      const legacyKey = `notarispro_service_requests_${user?.id || "demo-client-user"}`;
+      localStorage.setItem(legacyKey, JSON.stringify(updatedRequests));
 
       toast.success("Pengajuan layanan notaris berhasil terkirim!", {
-        description: "Data diri Anda telah tersimpan otomatis untuk pengajuan berikutnya.",
+        description: "Permohonan telah masuk ke sistem kantor dan data Anda tersimpan.",
       });
 
       return newRequest;
     },
-    [serviceRequests, clientData, user, saveClientData]
+    [allRequests, clientData, user, saveClientData]
   );
 
   const updateServiceRequest = useCallback((id: string, updates: Partial<ServiceRequestItem>) => {
-    setServiceRequests((prev) => {
+    setAllRequests((prev) => {
       const updated = prev.map((item) =>
         item.id === id ? { ...item, ...updates, updatedAt: new Date().toISOString() } : item
       );
       
-      const requestsKey = `notarispro_service_requests_${user?.id || "demo-client-user"}`;
-      localStorage.setItem(requestsKey, JSON.stringify(updated));
+      localStorage.setItem(GLOBAL_REQUESTS_KEY, JSON.stringify(updated));
       return updated;
     });
-  }, [user]);
+  }, []);
 
   const getServiceRequestById = useCallback(
     (id: string) => {
-      return serviceRequests.find(
+      return allRequests.find(
         (r) => r.id === id || r.refNumber.toLowerCase() === id.toLowerCase()
       );
     },
-    [serviceRequests]
+    [allRequests]
   );
+
+  // Compute role-aware serviceRequests:
+  // - Admin & Notaris: see ALL submitted requests from any client
+  // - Klien: see their own requests (or fallback to all in demo mode)
+  const serviceRequests = React.useMemo(() => {
+    if (role === "notaris" || role === "admin") {
+      return allRequests;
+    }
+    const currentId = user?.id || "demo-client-user";
+    const currentEmail = user?.email?.toLowerCase();
+    const clientFiltered = allRequests.filter(
+      (r) =>
+        r.clientUserId === currentId ||
+        r.clientUserId === "demo-client-user" ||
+        (currentEmail && r.clientEmail && r.clientEmail.toLowerCase() === currentEmail)
+    );
+    return clientFiltered.length > 0 ? clientFiltered : allRequests;
+  }, [allRequests, role, user]);
 
   return (
     <ClientDataContext.Provider
       value={{
         clientData,
         serviceRequests,
+        allServiceRequests: allRequests,
         isLoading,
         saveClientData,
         createServiceRequest,

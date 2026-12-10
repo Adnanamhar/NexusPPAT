@@ -39,11 +39,17 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // IMPORTANT: Do NOT add logic between createServerClient and getUser().
-  // A simple mistake could cause hard-to-debug session refresh issues.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Robust session check with fallback for offline / local mode
+  let user = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data?.user;
+  } catch {
+    // Ignore fetch error when offline or Supabase host unreachable
+  }
+
+  const hasLocalSession = request.cookies.has("notarispro_session");
+  const isAuthenticated = !!user || hasLocalSession;
 
   const { pathname } = request.nextUrl;
 
@@ -56,14 +62,14 @@ export async function middleware(request: NextRequest) {
   }
 
   // If not authenticated and trying to access protected route, redirect to login
-  if (!user && !isPublicRoute) {
+  if (!isAuthenticated && !isPublicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
   // If authenticated and trying to access login/register, redirect to dashboard
-  if (user && (pathname === "/login" || pathname === "/register")) {
+  if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);

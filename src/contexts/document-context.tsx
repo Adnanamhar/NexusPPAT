@@ -15,6 +15,11 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { useNotifications } from "@/contexts/notification-context";
+import {
+  getServiceChecklist,
+  getServiceWorkflow,
+  generateOfficialLegalText,
+} from "@/lib/service-templates";
 
 interface DocumentContextType {
   documents: LegalDocument[];
@@ -145,7 +150,40 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync with localStorage & Supabase on mount
+  // Helpers to persist state to localStorage
+  const persistDocuments = (updatedDocs: LegalDocument[]) => {
+    try {
+      localStorage.setItem("notarispro_local_documents", JSON.stringify(updatedDocs));
+    } catch (e) {
+      console.warn("Failed to save documents to localStorage", e);
+    }
+  };
+
+  const persistClients = (updatedClients: ClientItem[]) => {
+    try {
+      localStorage.setItem("notarispro_local_clients", JSON.stringify(updatedClients));
+    } catch (e) {
+      console.warn("Failed to save clients to localStorage", e);
+    }
+  };
+
+  const persistActivities = (updatedActs: ActivityItem[]) => {
+    try {
+      localStorage.setItem("notarispro_local_activities", JSON.stringify(updatedActs));
+    } catch (e) {
+      console.warn("Failed to save activities to localStorage", e);
+    }
+  };
+
+  const persistPayments = (updatedPayments: PaymentItem[]) => {
+    try {
+      localStorage.setItem("notarispro_local_payments", JSON.stringify(updatedPayments));
+    } catch (e) {
+      console.warn("Failed to save payments to localStorage", e);
+    }
+  };
+
+  // Sync with localStorage & Supabase on mount and user switch
   useEffect(() => {
     async function loadData() {
       setIsLoading(true);
@@ -157,10 +195,46 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
         const saved = localStorage.getItem("notarispro_local_documents");
         if (saved) {
           localDocs = JSON.parse(saved);
+        } else {
+          localDocs = getDemoDocuments();
+          localStorage.setItem("notarispro_local_documents", JSON.stringify(localDocs));
         }
       } catch (e) {
         console.warn("Failed to load local documents", e);
       }
+
+      let localClients: ClientItem[] = [];
+      try {
+        const savedClients = localStorage.getItem("notarispro_local_clients");
+        if (savedClients) {
+          localClients = JSON.parse(savedClients);
+        } else {
+          localClients = getDemoClients();
+          localStorage.setItem("notarispro_local_clients", JSON.stringify(localClients));
+        }
+      } catch {}
+
+      let localPayments: PaymentItem[] = [];
+      try {
+        const savedPayments = localStorage.getItem("notarispro_local_payments");
+        if (savedPayments) {
+          localPayments = JSON.parse(savedPayments);
+        } else {
+          localPayments = getDemoPayments();
+          localStorage.setItem("notarispro_local_payments", JSON.stringify(localPayments));
+        }
+      } catch {}
+
+      let localActivities: ActivityItem[] = [];
+      try {
+        const savedActivities = localStorage.getItem("notarispro_local_activities");
+        if (savedActivities) {
+          localActivities = JSON.parse(savedActivities);
+        } else {
+          localActivities = getDemoActivities();
+          localStorage.setItem("notarispro_local_activities", JSON.stringify(localActivities));
+        }
+      } catch {}
 
       try {
         const [dbDocs, dbClients, dbPayments, dbActivities] = await Promise.all([
@@ -177,31 +251,45 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
             combinedDocs.push(ld);
           }
         }
-
         setDocuments(combinedDocs);
-        if (dbClients && dbClients.length > 0) setClients(dbClients);
-        if (dbPayments && dbPayments.length > 0) setPayments(dbPayments);
-        if (dbActivities && dbActivities.length > 0) setActivities(dbActivities);
+
+        const combinedClients = [...(dbClients || [])];
+        for (const lc of localClients) {
+          if (!combinedClients.some((c) => c.id === lc.id || c.nikOrNpwp === lc.nikOrNpwp)) {
+            combinedClients.push(lc);
+          }
+        }
+        setClients(combinedClients);
+
+        const combinedPayments = [...(dbPayments || [])];
+        for (const lp of localPayments) {
+          if (!combinedPayments.some((p) => p.id === lp.id || p.invoiceNumber === lp.invoiceNumber)) {
+            combinedPayments.push(lp);
+          }
+        }
+        setPayments(combinedPayments);
+
+        const combinedActivities = [...(dbActivities || [])];
+        for (const la of localActivities) {
+          if (!combinedActivities.some((a) => a.id === la.id)) {
+            combinedActivities.push(la);
+          }
+        }
+        setActivities(combinedActivities);
       } catch (err: any) {
         console.warn("Data load error:", err);
         // Fallback to local storage docs if server fetch fails
         setDocuments(localDocs);
+        setClients(localClients);
+        setPayments(localPayments);
+        setActivities(localActivities);
       } finally {
         setIsLoading(false);
       }
     }
 
     loadData();
-  }, []);
-
-  // Helper to persist documents state to localStorage
-  const persistDocuments = (updatedDocs: LegalDocument[]) => {
-    try {
-      localStorage.setItem("notarispro_local_documents", JSON.stringify(updatedDocs));
-    } catch (e) {
-      console.warn("Failed to save documents to localStorage", e);
-    }
-  };
+  }, [user?.id]);
 
   const loadDemoData = useCallback(() => {
     const demoDocs = getDemoDocuments();
@@ -212,9 +300,21 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       persistDocuments(updated);
       return updated;
     });
-    setClients((prev) => [...getDemoClients(), ...prev]);
-    setPayments((prev) => [...getDemoPayments(), ...prev]);
-    setActivities((prev) => [...getDemoActivities(), ...prev]);
+    setClients((prev) => {
+      const updated = [...getDemoClients(), ...prev];
+      persistClients(updated);
+      return updated;
+    });
+    setPayments((prev) => {
+      const updated = [...getDemoPayments(), ...prev];
+      persistPayments(updated);
+      return updated;
+    });
+    setActivities((prev) => {
+      const updated = [...getDemoActivities(), ...prev];
+      persistActivities(updated);
+      return updated;
+    });
     toast.success("Data contoh berhasil dimuat!");
   }, []);
 
@@ -231,12 +331,13 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
     async (newDoc: Partial<LegalDocument>): Promise<LegalDocument> => {
       const randomId = `doc-${Date.now()}`;
       const refNumber = newDoc.refNumber || `AJB-2026-${Math.floor(100 + Math.random() * 900)}`;
+      const docType = newDoc.docType || "akta_jual_beli";
       const fullDoc: LegalDocument = {
         id: randomId,
         clientUserId: newDoc.clientUserId || user?.id || "demo-client-user",
         refNumber,
         title: newDoc.title || "Akta Jual Beli Baru",
-        docType: newDoc.docType || "akta_jual_beli",
+        docType,
         docTypeLabel: newDoc.docTypeLabel || "Akta Jual Beli (AJB)",
         status: "draft_review",
         statusLabel: "Draft Review",
@@ -266,18 +367,12 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
           agreementDate: new Date().toISOString().split("T")[0],
           paymentMethod: "Escrow / Rekening Penampung Notaris",
         },
-        checklist: [
-          { id: "chk-1", title: "Sertifikat Asli (SHM)", description: "Diserahkan & diverifikasi fisik", status: "pending" },
-          { id: "chk-2", title: "PBB Tahun Terakhir", description: "Pemeriksaan lunas pajak PBB", status: "pending" },
-          { id: "chk-3", title: "NPWP Penjual", description: "Validasi KSWP", status: "pending", actionLabel: "Validasi", actionType: "kswp" },
-          { id: "chk-4", title: "Bukti Pembayaran SSP/SSPD", description: "Pajak penghasilan & BPHTB", status: "pending", actionLabel: "Unggah", actionType: "upload" },
-        ],
-        workflow: [
-          { id: 1, title: "Pengumpulan Data", description: "Input data para pihak", status: "completed", completedAt: "Hari ini" },
-          { id: 2, title: "Verifikasi & Draft", description: "Sedang berlangsung", status: "in_progress" },
-          { id: 3, title: "Penandatanganan", description: "Menunggu jadwal", status: "pending" },
-          { id: 4, title: "Penyelesaian (BPN)", description: "Proses balik nama", status: "pending" },
-        ],
+        checklist: newDoc.checklist || getServiceChecklist(docType as any),
+        workflow: newDoc.workflow || getServiceWorkflow(docType as any),
+        customFields: newDoc.customFields || {},
+        generatedLegalText:
+          newDoc.generatedLegalText ||
+          generateOfficialLegalText(docType as any, refNumber, newDoc.customFields || {}),
         billingStatus: "Unpaid",
         billingAmount: 15000000,
         dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
@@ -300,37 +395,102 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
+        const submitterName = fullDoc.seller?.fullName || user?.fullName || "Klien Notaris";
+        const submitterRole = user?.role === "klien" ? "Klien" : (user?.role === "admin" ? "Admin" : "Notaris");
         const newActivity: ActivityItem = {
           id: `act-${Date.now()}`,
-          actorName: "Pejabat Notaris",
-          actorRole: "Notaris",
-          action: `Membuat berkas permohonan baru ${refNumber}`,
+          actorName: submitterName,
+          actorRole: submitterRole,
+          action: `Mengajukan permohonan berkas baru ${refNumber}`,
           targetRef: refNumber,
           targetTitle: fullDoc.title,
           timestamp: "Baru saja",
           type: "create",
         };
-        setActivities((prev) => [newActivity, ...prev]);
+        setActivities((prev) => {
+          const updatedActs = [newActivity, ...prev];
+          persistActivities(updatedActs);
+          return updatedActs;
+        });
         insertActivityToDB(newActivity).catch((e) => console.warn("insertActivityToDB error:", e));
       } catch (e) {
         console.warn("insertActivityToDB sync error:", e);
       }
 
-      // Notify Client that their document has been created
-      if (fullDoc.clientUserId && typeof createNotification === "function") {
+      // Automatically sync client directory in local storage
+      if (fullDoc.seller?.fullName) {
+        setClients((prev) => {
+          const exists = prev.some(
+            (c) =>
+              (fullDoc.seller?.nik && c.nikOrNpwp === fullDoc.seller.nik) ||
+              (fullDoc.seller?.email && c.email.toLowerCase() === fullDoc.seller.email.toLowerCase())
+          );
+          if (!exists) {
+            const newCli: ClientItem = {
+              id: `cli-${Date.now()}`,
+              fullName: fullDoc.seller.fullName,
+              type: "Individu",
+              nikOrNpwp: fullDoc.seller.nik || "-",
+              email: fullDoc.seller.email || "-",
+              phone: fullDoc.seller.phone || "-",
+              address: fullDoc.seller.registeredAddress || "-",
+              totalDocuments: 1,
+              activeDocuments: 1,
+              lastActive: "Hari ini",
+              status: "Aktif",
+            };
+            const updatedCli = [newCli, ...prev];
+            persistClients(updatedCli);
+            return updatedCli;
+          }
+          return prev;
+        });
+      }
+
+      // Multi-role notifications: notify both Client and Office (Admin + Notaris)
+      if (typeof createNotification === "function") {
+        const submitterName = fullDoc.seller?.fullName || user?.fullName || "Klien Notaris";
+        
+        // Notify Client
+        if (fullDoc.clientUserId) {
+          try {
+            createNotification({
+              userId: fullDoc.clientUserId,
+              type: "document_status",
+              title: "Permohonan Diterima",
+              message: `Permohonan untuk ${fullDoc.title || "Akta"} telah diterima dan sedang diproses.`,
+              iconName: "file-check-2",
+              color: "blue",
+              href: `/files/${randomId}`,
+            }).catch(() => {});
+          } catch {}
+        }
+
+        // Notify Admin
         try {
           createNotification({
-            userId: fullDoc.clientUserId,
+            userId: "demo-admin-user",
             type: "document_status",
-            title: "Permohonan Diterima",
-            message: `Permohonan untuk ${fullDoc.title || "Akta"} telah diterima dan sedang diproses.`,
-            iconName: "file-check-2",
+            title: "Pengajuan Layanan Baru Masuk",
+            message: `Permohonan baru ${fullDoc.title} (${refNumber}) dari ${submitterName} siap ditelaah.`,
+            iconName: "inbox",
             color: "blue",
             href: `/files/${randomId}`,
-          }).catch((err) => console.warn("Notification catch:", err));
-        } catch (e) {
-          console.warn("createNotification sync error:", e);
-        }
+          }).catch(() => {});
+        } catch {}
+
+        // Notify Notaris
+        try {
+          createNotification({
+            userId: "demo-notaris-user",
+            type: "document_status",
+            title: "Permohonan Akta Masuk",
+            message: `Klien ${submitterName} mengajukan ${fullDoc.title} (${refNumber}).`,
+            iconName: "file-check-2",
+            color: "purple",
+            href: `/files/${randomId}`,
+          }).catch(() => {});
+        } catch {}
       }
 
       return fullDoc;
@@ -349,15 +509,17 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateChecklist = useCallback((docId: string, checkId: string, status: "verified" | "pending" | "rejected") => {
-    setDocuments((prev) =>
-      prev.map((doc) => {
+    setDocuments((prev) => {
+      const updated = prev.map((doc) => {
         if (doc.id !== docId) return doc;
         return {
           ...doc,
           checklist: doc.checklist.map((c) => (c.id === checkId ? { ...c, status, verifiedAt: "Hari ini" } : c)),
         };
-      })
-    );
+      });
+      persistDocuments(updated);
+      return updated;
+    });
     toast.success("Status kelengkapan berkas berhasil diperbarui");
     
     // Notify Client
@@ -376,9 +538,11 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   }, [documents, createNotification]);
 
   const updateInternalNotes = useCallback((docId: string, notes: string) => {
-    setDocuments((prev) =>
-      prev.map((doc) => (doc.id === docId ? { ...doc, internalNotes: notes } : doc))
-    );
+    setDocuments((prev) => {
+      const updated = prev.map((doc) => (doc.id === docId ? { ...doc, internalNotes: notes } : doc));
+      persistDocuments(updated);
+      return updated;
+    });
     toast.success("Catatan internal kantor berhasil disimpan");
   }, []);
 
@@ -403,9 +567,11 @@ export function DocumentProvider({ children }: { children: React.ReactNode }) {
   }, [documents, createNotification]);
 
   const rejectDocument = useCallback((docId: string, reason: string) => {
-    setDocuments((prev) =>
-      prev.map((doc) => (doc.id === docId ? { ...doc, status: "rejected", statusLabel: "Ditolak" } : doc))
-    );
+    setDocuments((prev) => {
+      const updated = prev.map((doc) => (doc.id === docId ? { ...doc, status: "rejected" as any, statusLabel: "Ditolak" } : doc));
+      persistDocuments(updated);
+      return updated;
+    });
     toast.error(`Pengajuan ditolak. Catatan: ${reason}`);
 
     const doc = documents.find(d => d.id === docId);

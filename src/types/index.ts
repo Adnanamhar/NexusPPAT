@@ -121,6 +121,8 @@ export interface LegalDocument {
   checklist: DocumentChecklistItem[];
   workflow: WorkflowStep[];
   internalNotes?: string;
+  customFields?: Record<string, any>;
+  generatedLegalText?: string;
   billingStatus: "Paid" | "Unpaid" | "Partial";
   billingAmount: number;
   dueDate: string;

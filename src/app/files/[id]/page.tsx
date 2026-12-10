@@ -14,6 +14,7 @@ import { MODULE_GUIDES } from "@/lib/guides";
 import { useDocuments } from "@/contexts/document-context";
 import { useAuth } from "@/contexts/auth-context";
 import { formatCurrencyIDR } from "@/lib/cn";
+import { generateOfficialLegalText, getFieldMeta } from "@/lib/service-templates";
 import {
   ArrowLeft,
   XCircle,
@@ -122,15 +123,15 @@ export default function DocumentDetailPage() {
                 {doc.refNumber}
               </span>
               <span className="text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md font-medium">
-                Verifikasi & Draft
+                {doc.statusLabel || "Verifikasi & Draft"}
               </span>
             </div>
 
             <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Verifikasi & Draft Akta Jual Beli
+              {doc.title}
             </h1>
             <p className="text-xs lg:text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Periksa keabsahan data para pihak, validasi KSWP, dan terbitkan naskah akta otentik resmi.
+              {doc.docTypeLabel || "Layanan Notaris & PPAT"} • Periksa keabsahan data para pihak, validasi berkas fisik, dan terbitkan naskah akta otentik resmi.
             </p>
           </div>
 
@@ -350,121 +351,178 @@ export default function DocumentDetailPage() {
                 </table>
               </div>
             </Card>
+
+            {/* 4. DATA KHUSUS STATUTER LAYANAN */}
+            {doc.customFields && Object.keys(doc.customFields).length > 0 && (
+              <Card className="p-6 rounded-2xl shadow-sm">
+                <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800/80 mb-5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                    <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>RINCIAN DATA & KLAUSUL STATUTER LAYANAN</span>
+                  </div>
+                  <Badge variant="verified-ai">Data Statuter</Badge>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  {Object.entries(doc.customFields).map(([key, value]) => {
+                    if (!value || typeof value === "object") return null;
+                    const meta = getFieldMeta(key);
+                    return (
+                      <div
+                        key={key}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-[#080e1c] border border-slate-200/80 dark:border-slate-800/80 space-y-1"
+                      >
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
+                          {meta.label}
+                        </span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 break-words block">
+                          {meta.type === "currency" && typeof value === "number"
+                            ? formatCurrencyIDR(value)
+                            : String(value)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
           </div>
 
           {/* RIGHT COLUMN: Status Alur Kerja, Ceklis Dokumen, Catatan Internal */}
           <div className="lg:col-span-4 space-y-6">
-            {/* 1. STATUS ALUR KERJA */}
+            {/* 1. STATUS ALUR KERJA STATUTER */}
             <Card className="p-6 rounded-2xl shadow-sm">
-              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider pb-4 border-b border-slate-100 dark:border-slate-800/80 mb-5">
-                STATUS ALUR KERJA
-              </h3>
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800/80 mb-5">
+                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  STATUS ALUR KERJA STATUTER
+                </h3>
+                <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
+                  {doc.workflow?.length || 6} Tahapan
+                </span>
+              </div>
 
               <div className="space-y-6 relative pl-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200 dark:before:bg-slate-800">
-                {/* Step 1: Pengumpulan Data */}
-                <div className="relative">
-                  <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-blue-600 flex items-center justify-center text-white ring-4 ring-white dark:ring-[#0b1322]">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200">Pengumpulan Data</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Selesai via Portal Klien (12 Okt)</p>
-                </div>
-
-                {/* Step 2: Verifikasi & Draft */}
-                <div className="relative">
-                  <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full border-2 border-blue-600 dark:border-blue-400 bg-white dark:bg-[#0b1322] flex items-center justify-center ring-4 ring-white dark:ring-[#0b1322]">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse" />
-                  </div>
-                  <h4 className="text-xs font-bold text-blue-600 dark:text-blue-400">Verifikasi & Draft</h4>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                    Sedang berlangsung (Review manual Pembeli)
-                  </p>
-                </div>
-
-                {/* Step 3: Penandatanganan */}
-                <div className="relative opacity-60">
-                  <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0b1322] ring-4 ring-white dark:ring-[#0b1322]" />
-                  <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400">Penandatanganan</h4>
-                </div>
-
-                {/* Step 4: Penyelesaian (BPN) */}
-                <div className="relative opacity-60">
-                  <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0b1322] ring-4 ring-white dark:ring-[#0b1322]" />
-                  <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400">Penyelesaian (BPN)</h4>
-                </div>
+                {(doc.workflow || []).map((step, idx) => {
+                  const isDone = step.status === "completed";
+                  const isInProgress = step.status === "in_progress";
+                  return (
+                    <div
+                      key={step.id || idx}
+                      className={`relative ${!isDone && !isInProgress ? "opacity-60" : ""}`}
+                    >
+                      <div
+                        className={`absolute -left-6 top-0.5 w-4 h-4 rounded-full flex items-center justify-center ring-4 ring-white dark:ring-[#0b1322] ${
+                          isDone
+                            ? "bg-emerald-600 text-white"
+                            : isInProgress
+                            ? "border-2 border-blue-600 dark:border-blue-400 bg-white dark:bg-[#0b1322]"
+                            : "border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0b1322]"
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        ) : isInProgress ? (
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 animate-pulse" />
+                        ) : null}
+                      </div>
+                      <h4
+                        className={`text-xs font-bold ${
+                          isDone
+                            ? "text-slate-900 dark:text-slate-200"
+                            : isInProgress
+                            ? "text-blue-600 dark:text-blue-400"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                      >
+                        {step.title}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                        {step.description}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
 
-            {/* 2. CEKLIS DOKUMEN */}
+            {/* 2. CEKLIS DOKUMEN RESMI STATUTER */}
             <Card className="p-6 rounded-2xl shadow-sm">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800/80 mb-4">
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                  CEKLIS DOKUMEN
+                  CEKLIS DOKUMEN RESMI
                 </h3>
                 <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                  {verifiedChecklistCount}/4 Terverifikasi
+                  {verifiedChecklistCount}/{(doc.checklist || []).length} Terverifikasi
                 </span>
               </div>
 
               <div className="space-y-3">
-                {/* Item 1: Sertifikat Asli */}
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080e1c] border border-slate-200 dark:border-blue-500/20 flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200">Sertifikat Asli (SHM)</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      Diserahkan & diverifikasi fisik
-                    </p>
-                  </div>
-                </div>
-
-                {/* Item 2: PBB Tahun Terakhir */}
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080e1c] border border-slate-200 dark:border-blue-500/20 flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200">PBB Tahun Terakhir</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Lunas (2026)</p>
-                  </div>
-                </div>
-
-                {/* Item 3: NPWP Penjual */}
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#080e1c] border border-blue-200 dark:border-blue-500/40 flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full border-2 border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
-                  </div>
-                  <div className="flex-1">
-                    <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200">NPWP Penjual</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Validasi KSWP Ditjen Pajak</p>
-                    <button
-                      onClick={handleKswpValidation}
-                      disabled={kswpValidating}
-                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline mt-1.5 flex items-center gap-1 cursor-pointer"
+                {(doc.checklist || []).map((item) => {
+                  const isVerified = item.status === "verified";
+                  const isAction = item.status === "action_needed" || Boolean(item.actionLabel);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-xl border flex items-start gap-3 transition-colors ${
+                        isVerified
+                          ? "bg-slate-50 dark:bg-[#080e1c] border-slate-200 dark:border-blue-500/20"
+                          : isAction
+                          ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-500/40"
+                          : "bg-slate-50 dark:bg-[#080e1c] border-slate-200 dark:border-slate-800"
+                      }`}
                     >
-                      {kswpValidating ? (
-                        <span>Memvalidasi ke Ditjen Pajak...</span>
-                      ) : (
-                        <span>Validasi Sekarang →</span>
-                      )}
-                    </button>
-                  </div>
-                </div>
+                      <div
+                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                          isVerified
+                            ? "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                            : isAction
+                            ? "border-2 border-blue-600 dark:border-blue-400 text-blue-600"
+                            : "border-2 border-slate-300 dark:border-slate-700 text-slate-400"
+                        }`}
+                      >
+                        {isVerified ? (
+                          <CheckCircle2 className="w-4 h-4" />
+                        ) : isAction ? (
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                        ) : null}
+                      </div>
 
-                {/* Item 4: Bukti Pembayaran SSP/SSPD */}
-                <div className="p-3 rounded-xl bg-red-50/60 dark:bg-[#080e1c] border border-red-200 dark:border-red-500/30 flex items-start gap-3">
-                  <div className="w-5 h-5 rounded-full bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertCircle className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200">
-                      Bukti Pembayaran SSP/SSPD
-                    </h5>
-                    <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5">Belum diunggah</p>
-                  </div>
-                </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200">
+                            {item.title}
+                          </h5>
+                          {isVerified && (
+                            <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
+                              Terverifikasi
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {item.description}
+                        </p>
+
+                        {!isVerified && (role === "notaris" || role === "admin") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (item.actionType === "kswp") {
+                                handleKswpValidation();
+                              } else {
+                                updateChecklist(doc.id, item.id, "verified");
+                                toast.success(`Dokumen "${item.title}" diverifikasi sah.`);
+                              }
+                            }}
+                            disabled={kswpValidating}
+                            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline mt-1.5 flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>{item.actionLabel || "Verifikasi Sah Sekarang →"}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
 
@@ -564,83 +622,24 @@ export default function DocumentDetailPage() {
       >
         <div className="space-y-6">
           {/* Simulated Official Legal Document View */}
-          <div className="bg-white text-slate-900 p-8 md:p-12 rounded-xl shadow-md font-serif text-xs md:text-sm leading-relaxed border border-slate-300 max-h-[60vh] overflow-y-auto space-y-6 select-text">
-            {/* Garuda Header */}
-            <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
-              <h2 className="text-base md:text-lg font-bold tracking-widest uppercase">
-                AKTA JUAL BELI
+          <div className="bg-white text-slate-900 p-6 md:p-8 rounded-xl shadow-md font-mono text-xs leading-relaxed border border-slate-300 max-h-[60vh] overflow-y-auto select-text space-y-4">
+            {/* Header */}
+            <div className="text-center border-b-2 border-slate-900 pb-3 space-y-1 font-sans">
+              <span className="text-[10px] font-bold tracking-widest uppercase text-slate-500">
+                REPUBLIK INDONESIA • SALINAN RESMI AKTA OTENTIK
+              </span>
+              <h2 className="text-sm md:text-base font-extrabold tracking-wider uppercase text-slate-900">
+                {doc.title}
               </h2>
-              <p className="font-sans font-bold text-xs tracking-wider">
-                Nomor: {doc.refNumber}/PPAT/2026
-              </p>
-              <p className="font-sans text-[11px] text-slate-700">
-                Lembar Pertama / Salinan Resmi
+              <p className="font-mono text-xs font-bold text-blue-900">
+                Nomor: {doc.refNumber}/NOT-PPAT/2026
               </p>
             </div>
 
-            <p className="text-justify indent-8">
-              Pada hari ini, <strong>Senin</strong>, tanggal{" "}
-              <strong>24 Agustus 2026</strong> (dua puluh empat bulan Agustus tahun dua ribu dua
-              puluh enam), hadir di hadapan saya,{" "}
-              <strong>Dr. Hendrawan Kartasasmita, Sarjana Hukum, Magister Kenotariatan</strong>,
-              Pejabat Pembuat Akta Tanah (PPAT) yang berkantor di Jakarta Selatan, dengan dihadiri
-              saksi-saksi yang saya kenal dan akan disebutkan pada akhir akta ini:
-            </p>
-
-            <div className="space-y-3 pl-4 border-l-2 border-slate-400">
-              <p>
-                <strong>I. Pihak Penjual:</strong> <br />
-                Nama: <strong>{doc.seller.fullName}</strong>, NIK: {doc.seller.nik}, bertempat
-                tinggal di {doc.seller.registeredAddress}. Selanjutnya disebut sebagai{" "}
-                <strong>PIHAK PERTAMA (PENJUAL)</strong>.
-              </p>
-
-              <p>
-                <strong>II. Pihak Pembeli:</strong> <br />
-                Nama: <strong>{doc.buyer.fullName}</strong>, NIK: {doc.buyer.nik}, bertempat
-                tinggal di {doc.buyer.registeredAddress}. Selanjutnya disebut sebagai{" "}
-                <strong>PIHAK KEDUA (PEMBELI)</strong>.
-              </p>
-            </div>
-
-            <p className="text-justify indent-8">
-              Para pihak menerangkan bahwa PIHAK PERTAMA dengan ini menjual kepada PIHAK KEDUA dan
-              PIHAK KEDUA dengan ini membeli dari PIHAK PERTAMA hak atas tanah sebagaimana
-              diuraikan di bawah ini:
-            </p>
-
-            <div className="bg-slate-50 p-4 rounded-lg font-sans text-xs space-y-1 border border-slate-200">
-              <p>• Sertifikat: <strong>{doc.property.certificateNumber}</strong></p>
-              <p>• Luas Tanah: <strong>{doc.property.landArea} M²</strong></p>
-              <p>• Lokasi: <strong>{doc.property.location}</strong></p>
-              <p>• Nilai Transaksi: <strong>{formatCurrencyIDR(doc.property.transactionPrice)}</strong></p>
-            </div>
-
-            <p className="text-justify indent-8">
-              Demikian akta ini dibuat dan ditandatangani di Jakarta Selatan oleh para pihak,
-              saksi-saksi, dan saya PPAT.
-            </p>
-
-            <div className="grid grid-cols-3 gap-4 pt-8 text-center font-sans text-xs">
-              <div>
-                <p className="text-slate-600">Pihak Pertama (Penjual)</p>
-                <div className="h-16 flex items-center justify-center font-cursive text-slate-700 italic">
-                  ( {doc.seller.fullName} )
-                </div>
-              </div>
-              <div>
-                <p className="text-slate-600">Pihak Kedua (Pembeli)</p>
-                <div className="h-16 flex items-center justify-center font-cursive text-slate-700 italic">
-                  ( {doc.buyer.fullName} )
-                </div>
-              </div>
-              <div>
-                <p className="text-slate-600">Pejabat PPAT</p>
-                <div className="h-16 flex items-center justify-center font-bold text-blue-950">
-                  ( Dr. Hendrawan, S.H. )
-                </div>
-              </div>
-            </div>
+            <pre className="font-mono text-xs leading-relaxed text-slate-800 whitespace-pre-wrap bg-slate-50/80 p-5 rounded-xl border border-slate-200 font-sans">
+              {doc.generatedLegalText ||
+                generateOfficialLegalText(doc.docType as any, doc.refNumber, doc.customFields || {})}
+            </pre>
           </div>
 
           {/* Action Bar */}
