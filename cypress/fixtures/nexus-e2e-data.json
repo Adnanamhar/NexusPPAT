@@ -1,0 +1,37 @@
+{
+  "clientAccount": {
+    "email": "budi.santoso@gmail.com",
+    "password": "password123",
+    "fullName": "Budi Santoso"
+  },
+  "notarisAccount": {
+    "email": "notaris.hendrawan@notarispro.id",
+    "password": "password123",
+    "fullName": "Dr. Hendrawan, S.H., M.Kn."
+  },
+  "invalidLogin": {
+    "badEmail": "format-email-salah",
+    "wrongEmail": "budi.santoso@gmail.com",
+    "wrongPassword": "salahpassword99"
+  },
+  "newClient": {
+    "fullName": "Raka Pratama Wijaya",
+    "phone": "081234567890",
+    "domisili": "Malang, Jawa Timur",
+    "password": "PasswordAman2026!",
+    "wrongConfirmPassword": "PasswordBeda999!"
+  },
+  "ajbSubmission": {
+    "customTransactionPrice": "2000000000",
+    "expectedPphText": "50.000.000",
+    "expectedBphtbText": "96.000.000",
+    "expectedPnbpText": "2.050.000"
+  },
+  "profileUpdate": {
+    "fullName": "Budi Santoso Wijaya",
+    "nik": "3171234567890088",
+    "address": "Jl. Kemang Raya No. 88, Mampang Prapatan, Jakarta Selatan",
+    "phone": "081299887766"
+  }
+}
+
